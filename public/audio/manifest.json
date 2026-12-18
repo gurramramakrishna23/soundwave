@@ -1,0 +1,42 @@
+[
+  {
+    "filename": "techno-1.mp3",
+    "durationSec": 30,
+    "bpm": 128
+  },
+  {
+    "filename": "techno-2.mp3",
+    "durationSec": 30,
+    "bpm": 128
+  },
+  {
+    "filename": "lofi-1.mp3",
+    "durationSec": 34.29,
+    "bpm": 84
+  },
+  {
+    "filename": "lofi-2.mp3",
+    "durationSec": 34.29,
+    "bpm": 84
+  },
+  {
+    "filename": "disco-1.mp3",
+    "durationSec": 33.1,
+    "bpm": 116
+  },
+  {
+    "filename": "disco-2.mp3",
+    "durationSec": 33.1,
+    "bpm": 116
+  },
+  {
+    "filename": "ambient-1.mp3",
+    "durationSec": 40,
+    "bpm": 96
+  },
+  {
+    "filename": "ambient-2.mp3",
+    "durationSec": 40,
+    "bpm": 96
+  }
+]

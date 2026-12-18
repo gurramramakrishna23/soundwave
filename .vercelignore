@@ -1,0 +1,7 @@
+node_modules
+data
+public/audio/uploads
+tests
+.env
+.env.*
+docker-compose.yml

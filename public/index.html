@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en" data-room="techno">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>SOUNDWAVE — Real-Time Multi-Room Virtual Silent Disco</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600;700&family=Encode+Sans+Expanded:wght@200;300;400;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-mobile-view="stage">
+  <!-- Authoritative Synced Audio Element (crossorigin="anonymous" prevents CORS silence on Blob CDN) -->
+  <audio id="roomAudio" preload="auto" playsinline crossorigin="anonymous"></audio>
+
+  <!-- Subtle Custom Pointer Halo (Desktop Fine Pointers Only) -->
+  <div id="customCursor" class="custom-cursor" aria-hidden="true"></div>
+
+  <!-- Fixed Minimalist Nocturno Top Navigation -->
+  <header class="site-nav" id="siteNav">
+    <div class="site-nav__inner">
+      <a href="#heroSection" class="brand-wordmark" aria-label="SoundWave Home">
+        <span class="brand-wordmark__dot" aria-hidden="true"></span>
+        <span>SOUNDWAVE</span>
+      </a>
+
+      <nav class="site-nav__links" aria-label="Primary Sections">
+        <a href="#introSection" class="nav-link">EXPERIENCE</a>
+        <a href="#roomsSection" class="nav-link">ROOMS</a>
+        <a href="#syncSection" class="nav-link">SYNCHRONIZATION</a>
+        <a href="#studioSection" class="nav-link">STUDIO</a>
+      </nav>
+
+      <div class="site-nav__actions">
+        <!-- Live Telemetry Pill + Popover -->
+        <div class="sync-wrapper">
+          <button id="syncPillBtn" class="pill-control" type="button" aria-expanded="false" aria-controls="syncPopover">
+            <span id="syncPulseDot" class="live-dot" aria-hidden="true"></span>
+            <span id="syncPillLabel" class="mono-label">SYNC LOCKED</span>
+            <span class="sep">·</span>
+            <span id="rttReadout" class="mono-num">-- ms</span>
+            <span class="sep hide-mobile">·</span>
+            <span id="driftReadout" class="mono-num hide-mobile">+0.0 ms</span>
+          </button>
+
+          <div id="syncPopover" class="sync-popover" hidden>
+            <div class="sync-popover__head">
+              <span>SERVER MASTER CLOCK</span>
+              <span id="syncStatusBadge" class="badge-lime">CONNECTED</span>
+            </div>
+            <div class="sync-popover__grid">
+              <div>
+                <span class="meta-label">Offset (θ)</span>
+                <strong id="popOffset" class="mono-num">+0.0 ms</strong>
+              </div>
+              <div>
+                <span class="meta-label">Min-RTT</span>
+                <strong id="popRtt" class="mono-num">-- ms</strong>
+              </div>
+              <div>
+                <span class="meta-label">Drift Control</span>
+                <strong id="popDriftMode" class="mono-num">Locked (1.000x)</strong>
+              </div>
+              <div>
+                <span class="meta-label">Server UTC</span>
+                <strong id="popMasterClock" class="mono-num">00:00:00</strong>
+              </div>
+            </div>
+            <p class="sync-popover__note">
+              WebSocket <code>time:ping</code> probes continuously lock every browser's Web Audio deck to the server timeline.
+            </p>
+          </div>
+        </div>
+
+        <button id="openUploadTopBtn" class="pill-control hide-sm" type="button">+ UPLOAD</button>
+        <button id="openTipModalTopBtn" class="pill-control hide-sm" type="button">TIP DJ</button>
+
+        <button id="userAuthBtn" class="pill-control pill-control--user" type="button" title="Customize Display Handle">
+          <span class="user-badge__dot" aria-hidden="true"></span>
+          <span id="userHandleLabel">@wave</span>
+        </button>
+
+        <div class="volume-control hide-sm" title="Master Headphone Gain">
+          <button id="muteToggleBtn" class="icon-btn" type="button" aria-label="Toggle Mute">
+            <svg id="iconUnmuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <path d="M11 5L6 9H2v6h4l5 4V5z" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+            </svg>
+            <svg id="iconMuted" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <path d="M11 5L6 9H2v6h4l5 4V5z" />
+              <line x1="23" y1="9" x2="17" y2="15" />
+              <line x1="17" y1="9" x2="23" y2="15" />
+            </svg>
+          </button>
+          <input id="masterVolume" type="range" min="0" max="100" value="72" aria-label="Master Volume" />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Scroll Storytelling Container -->
+  <main class="cinematic-main">
+    <!-- ================================================================
+         SECTION 0: FULL-SCREEN EDITORIAL HERO
+         ================================================================ -->
+    <section id="heroSection" class="hero-section">
+      <div class="hero-content">
+        <div class="hero-top-meta">
+          <div class="live-indicator-pill">
+            <span id="heroLiveDot" class="live-dot live-dot--pulse" aria-hidden="true"></span>
+            <span>LIVE LISTENING · <strong id="totalListenersCount" class="mono-num">1</strong> CONNECTED</span>
+          </div>
+          <span class="mono-meta hide-sm">(00) — REAL-TIME VIRTUAL SILENT DISCO</span>
+        </div>
+
+        <h1 class="hero-display" id="heroDisplay">
+          <span class="hero-line hero-line--bold reveal-hero">SOUND</span>
+          <span class="hero-line hero-line--light reveal-hero">WAVE</span>
+        </h1>
+
+        <div class="hero-bottom-grid">
+          <div class="hero-statement reveal-hero">
+            <p class="hero-kicker">
+              ONE BEAT.<br />
+              MULTIPLE ROOMS.<br />
+              CONNECTED IN REAL TIME.
+            </p>
+            <p class="hero-description">
+              A synchronized web entertainment stage streaming curated sets across distinct virtual rooms—keeping every client aligned to the same sonic instant with live DJ communication and verified tipping.
+            </p>
+          </div>
+
+          <div class="hero-cta-cluster reveal-hero">
+            <!-- Primary Audio-Unlock Action (replaces blocking modal with seamless hero launch) -->
+            <div id="entryGate" class="hero-entry-wrap">
+              <button id="enterDiscoBtn" class="btn-lime magnetic-btn" type="button">
+                <span class="btn-lime__dot" aria-hidden="true"></span>
+                <span>ENTER SOUNDWAVE</span>
+                <span aria-hidden="true">→</span>
+              </button>
+              <button id="exploreRoomsHeroBtn" class="btn-outline magnetic-btn" type="button">
+                <span>EXPLORE ROOMS</span>
+                <span aria-hidden="true">↓</span>
+              </button>
+              <button id="heroHostRoomBtn" class="btn-outline magnetic-btn" type="button">
+                <span>+ HOST NEW ROOM</span>
+              </button>
+              <button id="enterMutedBtn" class="btn-link-subtle" type="button">
+                Preview muted
+              </button>
+            </div>
+            <div id="heroInviteBanner" class="invite-banner" hidden></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SECTION 01: EDITORIAL INTRODUCTION
+         ================================================================ -->
+    <section id="introSection" class="section-block intro-section">
+      <div class="section-shell">
+        <div class="section-eyebrow">
+          <span class="mono-index">(01)</span>
+          <span>— ARCHITECTURE &amp; PHILOSOPHY</span>
+        </div>
+
+        <h2 class="section-headline split-reveal">
+          NOT JUST LISTENING.<br />
+          <span class="is-light">EXPERIENCING MUSIC</span><br />
+          TOGETHER.
+        </h2>
+
+        <div class="intro-editorial-grid">
+          <p class="intro-lead split-reveal" id="introLeadStatement">
+            Conventional streaming plays songs in isolation. SoundWave turns every browser into a synchronized headphone floor—curated listening rooms locked to a shared timeline where listeners and DJs share the exact beat drop together.
+          </p>
+
+          <div class="pillars-list">
+            <article class="pillar-row">
+              <span class="mono-index">01</span>
+              <div>
+                <h3>Multiple Listening Rooms</h3>
+                <p>Switch cleanly between curated Techno, Lo-Fi, Nu-Disco, and Ambient rooms—or host your own live channel.</p>
+              </div>
+            </article>
+            <article class="pillar-row">
+              <span class="mono-index">02</span>
+              <div>
+                <h3>Shared Synchronized Playback</h3>
+                <p>Server-authoritative Socket.io timestamps and continuous drift correction lock playback across desktop and mobile.</p>
+              </div>
+            </article>
+            <article class="pillar-row">
+              <span class="mono-index">03</span>
+              <div>
+                <h3>Real-Time DJ Interaction</h3>
+                <p>Monitor connected participants, shape queue order, switch tracks, moderate chat, and scrub the master timeline live.</p>
+              </div>
+            </article>
+            <article class="pillar-row">
+              <span class="mono-index">04</span>
+              <div>
+                <h3>Community &amp; Verified Tipping</h3>
+                <p>React in real time, follow resident DJs, and send cryptographically verified HMAC webhook tips to the booth ledger.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SECTION 02: CINEMATIC VIRTUAL LISTENING ROOMS SHOWCASE
+         ================================================================ -->
+    <section id="roomsSection" class="section-block rooms-section">
+      <div class="section-shell">
+        <div class="section-header-row">
+          <div>
+            <div class="section-eyebrow">
+              <span class="mono-index">(02)</span>
+              <span>— VIRTUAL LISTENING ROOMS</span>
+            </div>
+            <h2 class="section-headline section-headline--compact split-reveal">
+              CURATED <span class="is-light">SONIC</span> SPACES
+            </h2>
+          </div>
+
+          <div class="studio-head-actions">
+            <button id="refreshRoomsBtn" class="pill-control" type="button" title="Refresh live rooms">
+              ↻ REFRESH
+            </button>
+            <button id="openCreateRoomRailBtn" class="btn-outline magnetic-btn" type="button">
+              <span>+ HOST NEW ROOM</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Large Cinematic Room Showcase Compositions (populated live by app.js) -->
+        <div id="roomShowcaseGrid" class="rooms-showcase-grid">
+          <!-- Rendered from real DB rooms + live Socket.io presence counts -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SECTION 03: REAL-TIME SYNCHRONIZATION EXPERIENCE
+         ================================================================ -->
+    <section id="syncSection" class="section-block sync-section">
+      <div class="section-shell">
+        <div class="section-eyebrow">
+          <span class="mono-index">(03)</span>
+          <span>— MASTER CLOCK TELEMETRY</span>
+        </div>
+
+        <h2 class="section-headline split-reveal">
+          ONE TRACK.<br />
+          EVERY LISTENER.<br />
+          <span class="is-light">THE SAME MOMENT.</span>
+        </h2>
+
+        <div class="sync-theater" id="syncVisualizerStage">
+          <div class="sync-theater__head">
+            <div>
+              <span class="meta-label">ACTIVE SERVER-AUTHORITATIVE ROOM</span>
+              <strong id="syncTheaterRoomLabel" class="sync-theater__room">CH 01 · INFRARED PULSE — SUBHARMONIC VELVET</strong>
+            </div>
+            <button id="syncSectionBurstBtn" class="pill-control" type="button">⟳ CALIBRATE CLOCK</button>
+          </div>
+
+          <!-- Shared Animated Real-Data Audio Timeline -->
+          <div class="sync-timeline-visual">
+            <div class="sync-timeline-visual__labels mono-num">
+              <span id="syncElapsedTime">00:00</span>
+              <span>AUTHORITATIVE SERVER POSITION</span>
+              <span id="syncTotalTime">00:30</span>
+            </div>
+            <div class="sync-timeline-bar">
+              <div id="syncTimelineFill" class="sync-timeline-bar__fill"></div>
+              <div id="syncPlayhead" class="sync-playhead"></div>
+            </div>
+          </div>
+
+          <!-- Connected Listeners Mapped to Server Clock -->
+          <div class="sync-crowd-row">
+            <div class="sync-crowd-head">
+              <span class="meta-label">CONNECTED LISTENERS LOCKED TO MASTER CLOCK</span>
+              <span id="syncRoomListenerCount" class="mono-num">1 LIVE</span>
+            </div>
+            <div id="crowdDots" class="sync-listener-nodes">
+              <!-- Live Socket.io presence dots -->
+            </div>
+            <p id="crowdCaption" class="sync-crowd-caption">
+              Real Socket.io presence &amp; NTP probe measurements across active rooms.
+            </p>
+          </div>
+
+          <!-- Real Sync Metrics Grid -->
+          <div class="sync-metrics-grid">
+            <div class="sync-metric-cell">
+              <span class="meta-label">NETWORK RTT (MIN-FILTER)</span>
+              <strong id="syncMetricRtt" class="mono-num">-- ms</strong>
+            </div>
+            <div class="sync-metric-cell">
+              <span class="meta-label">CLOCK OFFSET (θ)</span>
+              <strong id="syncMetricOffset" class="mono-num">+0.0 ms</strong>
+            </div>
+            <div class="sync-metric-cell">
+              <span class="meta-label">CLIENT PLAYBACK DRIFT</span>
+              <strong id="syncMetricDrift" class="mono-num">+0.0 ms</strong>
+            </div>
+            <div class="sync-metric-cell">
+              <span class="meta-label">ELASTIC SYNC RATE</span>
+              <strong id="syncMetricMode" class="mono-num">1.000x Locked</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SECTION 04: LIVE SOUNDWAVE STUDIO, COMMUNITY & DJ TIPPING
+         ================================================================ -->
+    <section id="studioSection" class="section-block studio-section">
+      <div class="section-shell">
+        <div class="studio-section-head">
+          <div>
+            <div class="section-eyebrow">
+              <span class="mono-index">(04)</span>
+              <span>— LIVE PERFORMANCE STUDIO &amp; BOOTH</span>
+            </div>
+            <h2 class="section-headline section-headline--compact">
+              THE <span class="is-light">SILENT</span> DECK
+            </h2>
+          </div>
+
+          <div class="studio-head-actions">
+            <button id="studioHostRoomBtn" class="pill-control" type="button">
+              + HOST NEW ROOM
+            </button>
+            <button id="deleteActiveRoomBtn" class="pill-control pill-control--danger" type="button" hidden>
+              ✕ DELETE CHANNEL
+            </button>
+            <button id="shareRoomBtn" class="pill-control" type="button" title="Copy room invite link">
+              <span id="shareRoomLabel">COPY INVITE</span>
+            </button>
+            <button id="shareQrBtn" class="pill-control" type="button" title="Generate & share room QR code">
+              QR SHARE
+            </button>
+            <div id="crowdChannelBadge" class="pill-control mono-num">--</div>
+          </div>
+        </div>
+
+        <!-- Compact Room Switcher Strip inside Studio -->
+        <div id="channelList" class="channel-strip" role="radiogroup" aria-label="Active Room Switcher"></div>
+
+        <div class="studio-workbench">
+          <!-- LEFT COLUMN: 3D Chrome Deck, Web Audio EQ & Transport -->
+          <div class="studio-deck-panel" data-mobile-pane="stage">
+            <div class="stage-meta-row">
+              <div class="stage-room-badge">
+                <span class="led-indicator" aria-hidden="true"></span>
+                <span id="stageChannelCode" class="mono-num">CH 01</span>
+                <span class="divider-dot">·</span>
+                <span id="stageRoomName">INFRARED PULSE</span>
+              </div>
+
+              <div class="stage-right-pills">
+                <div class="eq-pill-group" role="group" aria-label="EQ Presets">
+                  <button class="eq-chip is-active" type="button" data-eq="studio">Studio</button>
+                  <button class="eq-chip" type="button" data-eq="club">Club Bass</button>
+                  <button class="eq-chip" type="button" data-eq="midnight">Midnight</button>
+                </div>
+                <span class="stat-chip mono-num"><strong id="stageListeners">1</strong> live</span>
+                <span class="stat-chip mono-num" id="stageBpm">128 BPM</span>
+              </div>
+            </div>
+
+            <!-- Verified Tip Toast Celebration -->
+            <div id="tipToastOverlay" class="tip-toast" role="status" aria-live="polite" hidden>
+              <div class="tip-toast__icon">⚡</div>
+              <div>
+                <div class="tip-toast__title" id="tipToastTitle">Webhook Verified</div>
+                <div class="tip-toast__msg" id="tipToastMsg"></div>
+              </div>
+            </div>
+
+            <!-- Interactive Chrome Turntable & Harmonic Spectrum -->
+            <div class="turntable-stage" id="turntableStage">
+              <canvas id="spectrumCanvas" class="spectrum-canvas" width="760" height="760" aria-hidden="true"></canvas>
+
+              <div class="vinyl-housing" id="vinylHousing">
+                <div class="vinyl-sheen" aria-hidden="true"></div>
+                <div class="vinyl-grooves" aria-hidden="true"></div>
+                <div class="vinyl-progress-ring" aria-hidden="true">
+                  <svg viewBox="0 0 240 240">
+                    <circle class="ring-track" cx="120" cy="120" r="114" />
+                    <circle id="progressArc" class="ring-fill" cx="120" cy="120" r="114" />
+                  </svg>
+                </div>
+                <div class="vinyl-center-art" id="vinylCenterArt"></div>
+                <div class="vinyl-spindle" aria-hidden="true"></div>
+              </div>
+
+              <div id="reactionLayer" class="reaction-layer" aria-hidden="true"></div>
+            </div>
+
+            <!-- Clean Playback Console -->
+            <div class="playback-console">
+              <div class="track-identity">
+                <div class="track-identity__info">
+                  <span class="track-eyebrow" id="trackEyebrow">NOW SPINNING · CURATED SET</span>
+                  <h3 class="track-title" id="trackTitle">Subharmonic Velvet</h3>
+                  <p class="track-artist">
+                    <span id="trackArtist">Kaelen Voss</span>
+                    <span class="divider-dot">·</span>
+                    <span>Hosted by <strong id="stageDjName">DJ Kaelen</strong></span>
+                  </p>
+                </div>
+
+                <div class="reaction-dock" aria-label="Room reactions">
+                  <button class="react-btn" type="button" data-react="🔥" title="Fire">🔥</button>
+                  <button class="react-btn" type="button" data-react="⚡" title="Drop">⚡</button>
+                  <button class="react-btn" type="button" data-react="🎧" title="Vibe">🎧</button>
+                  <button class="react-btn" type="button" data-react="✨" title="Euphoria">✨</button>
+                </div>
+              </div>
+
+              <div class="transport-row">
+                <div class="transport-cluster">
+                  <button id="localStopPlayBtn" class="playback-btn playback-btn--primary" type="button">⏹ Stop</button>
+                  <button id="resyncNowBtn" class="playback-btn" type="button">⟳ Sync</button>
+
+                  <!-- DJ Authoritative Room Controls -->
+                  <div id="djControlsBar" class="dj-inline-deck">
+                    <span class="dj-deck-sep" aria-hidden="true"></span>
+                    <button id="djPrevBtn" class="dj-ctrl-btn" type="button" title="Previous Track">⏮</button>
+                    <button id="djPlayPauseBtn" class="dj-ctrl-btn dj-ctrl-btn--primary" type="button" title="Play/Pause Room">⏸</button>
+                    <button id="djStopBtn" class="dj-ctrl-btn" type="button" title="Stop Room">⏹</button>
+                    <button id="djNextBtn" class="dj-ctrl-btn" type="button" title="Next Track">⏭</button>
+                  </div>
+                </div>
+
+                <div class="transport-actions">
+                  <button id="openUploadConsoleBtn" class="playback-btn" type="button">+ Add Track</button>
+                </div>
+              </div>
+
+              <div class="timeline-row">
+                <span id="elapsedTime" class="mono-num time-label">00:00</span>
+                <div id="timelineTrack" class="timeline-track" title="Master timeline (DJs can click to seek)">
+                  <div id="timelineFill" class="timeline-fill"></div>
+                </div>
+                <span id="totalTime" class="mono-num time-label">00:30</span>
+              </div>
+
+              <div class="console-footer">
+                <div class="up-next-pill">
+                  <span class="meta-label">UP NEXT</span>
+                  <span id="upNextTrack">Nocturne Phase II — Solis</span>
+                </div>
+                <div class="crossfade-hint">
+                  <span class="sync-dot-mini"></span>
+                  <span id="syncFooterStatus">Socket.io clock locked · EQ Studio</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT COLUMN: DJ Profile, Community, Moderation, Queue & Verified Tipping -->
+          <aside class="studio-booth-panel" data-mobile-pane="booth" aria-label="DJ Booth, Community, Queue, and Tipping">
+            <div class="dj-card">
+              <div class="dj-card__top">
+                <div class="dj-avatar" id="djAvatar">KV</div>
+                <div class="dj-card__meta">
+                  <div class="dj-card__name-row">
+                    <strong id="boothDjName">DJ Kaelen</strong>
+                    <span class="verified-pill">RESIDENT DJ</span>
+                    <button id="followDjBtn" class="btn-follow-dj" type="button">
+                      Follow · <span id="djFollowerCount" class="mono-num">0</span>
+                    </button>
+                  </div>
+                  <p id="boothDjBio" class="dj-card__bio">Modular techno &amp; hypnotic analog grooves</p>
+                </div>
+              </div>
+
+              <div class="tip-jar-meter">
+                <div class="tip-jar-meter__labels">
+                  <span>VERIFIED DJ TIP JAR</span>
+                  <strong id="roomTipTotal" class="mono-num">$148.00</strong>
+                </div>
+                <div class="tip-jar-bar">
+                  <div id="roomTipBarFill" class="tip-jar-bar__fill" style="width: 62%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4 Minimalist Booth Navigation Tabs -->
+            <div class="booth-tabs booth-tabs--4" role="tablist">
+              <button id="tabChatBtn" class="booth-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="panelChat">
+                Chat <span id="chatUnreadDot" class="tab-badge" hidden>1</span>
+              </button>
+              <button id="tabPeopleBtn" class="booth-tab" type="button" role="tab" aria-selected="false" aria-controls="panelPeople">
+                Crowd <span id="peopleCountBadge" class="tab-count mono-num">1</span>
+              </button>
+              <button id="tabQueueBtn" class="booth-tab" type="button" role="tab" aria-selected="false" aria-controls="panelQueue">
+                Queue <span id="queueCountBadge" class="tab-count mono-num">2</span>
+              </button>
+              <button id="tabTipBtn" class="booth-tab" type="button" role="tab" aria-selected="false" aria-controls="panelTip">
+                Tip DJ
+              </button>
+            </div>
+
+            <!-- Panel 1: Live Room Chat + Moderation -->
+            <div id="panelChat" class="booth-panel is-active" role="tabpanel">
+              <div id="chatMessages" class="chat-feed" aria-live="polite"></div>
+
+              <form id="chatForm" class="chat-composer" autocomplete="off">
+                <input
+                  id="chatInput"
+                  type="text"
+                  maxlength="160"
+                  placeholder="Speak to the room..."
+                  aria-label="Chat message"
+                />
+                <button class="btn-send" type="submit" aria-label="Send message">→</button>
+              </form>
+            </div>
+
+            <!-- Panel 2: Live Participants & DJ Room Moderation -->
+            <div id="panelPeople" class="booth-panel" role="tabpanel" hidden>
+              <div class="queue-panel-head">
+                <span class="meta-label">CONNECTED PARTICIPANTS</span>
+                <span id="moderationHint" class="mono-meta">LIVE PRESENCE</span>
+              </div>
+              <div id="participantList" class="queue-list"></div>
+            </div>
+
+            <!-- Panel 3: Curated Playlist & Queue Management -->
+            <div id="panelQueue" class="booth-panel" role="tabpanel" hidden>
+              <div class="queue-panel-head">
+                <span class="meta-label">ROOM QUEUE</span>
+                <button id="openUploadQueueBtn" class="pill-control" type="button">+ ADD SONG</button>
+              </div>
+              <div id="queueList" class="queue-list"></div>
+            </div>
+
+            <!-- Panel 4: Cryptographically Verified DJ Tipping -->
+            <div id="panelTip" class="booth-panel" role="tabpanel" hidden>
+              <div class="tip-panel-inner">
+                <p class="tip-intro">
+                  Appreciate <strong id="tipPanelDjName">DJ Kaelen</strong>. Tips verify an HMAC payment webhook before updating the database ledger and triggering a stage shockwave.
+                </p>
+
+                <div class="tip-presets" role="group" aria-label="Tip amount presets">
+                  <button class="tip-chip" type="button" data-amount="2">
+                    <span class="tip-chip__amt mono-num">$2</span>
+                    <span class="tip-chip__tag">Clap</span>
+                  </button>
+                  <button class="tip-chip is-selected" type="button" data-amount="5">
+                    <span class="tip-chip__amt mono-num">$5</span>
+                    <span class="tip-chip__tag">Pulse</span>
+                  </button>
+                  <button class="tip-chip" type="button" data-amount="15">
+                    <span class="tip-chip__amt mono-num">$15</span>
+                    <span class="tip-chip__tag">Spotlight</span>
+                  </button>
+                  <button class="tip-chip" type="button" data-amount="25">
+                    <span class="tip-chip__amt mono-num">$25</span>
+                    <span class="tip-chip__tag">Encore</span>
+                  </button>
+                </div>
+
+                <label class="tip-field">
+                  <span class="meta-label">Custom Amount (USD)</span>
+                  <div class="input-currency">
+                    <span>$</span>
+                    <input id="customTipInput" type="number" min="1" max="500" step="1" value="5" />
+                  </div>
+                </label>
+
+                <label class="tip-field">
+                  <span class="meta-label">Shoutout to Booth (Optional)</span>
+                  <textarea
+                    id="tipShoutoutInput"
+                    rows="2"
+                    maxlength="100"
+                    placeholder="Unreal transition — keep the floor moving..."
+                  ></textarea>
+                </label>
+
+                <button id="sendTipBtn" class="btn-lime btn-lime--full" type="button">
+                  <span id="sendTipBtnText">Send $5 Verified Tip</span>
+                </button>
+
+                <div id="tipStatusLog" class="tip-status-log" hidden></div>
+
+                <div class="tip-ledger-section">
+                  <span class="meta-label">TOP VERIFIED SUPPORTERS</span>
+                  <div id="tipLeaderboard" class="supporters-list"></div>
+                  <span class="meta-label" style="margin-top: 10px;">TRANSACTION LEDGER</span>
+                  <div id="recentTipsList" class="recent-tips-list"></div>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- Editorial Footer -->
+    <footer class="site-footer">
+      <div class="section-shell site-footer__inner">
+        <span>SOUNDWAVE · REAL-TIME SYNCHRONIZED SILENT DISCO</span>
+        <span class="mono-meta">SOCKET.IO · WEB AUDIO API · SQLITE · VERCEL</span>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Persistent Bottom Minimal Audio Dock (Always accessible across scroll) -->
+  <div id="stickyPlayerBar" class="sticky-dock">
+    <div class="sticky-dock__left" id="stickyJumpStudioBtn">
+      <span id="stickyRoomDot" class="live-dot" aria-hidden="true"></span>
+      <div class="sticky-dock__text">
+        <strong id="stickyTrackTitle">Subharmonic Velvet</strong>
+        <span id="stickyTrackSub" class="mono-num">CH 01 · Infrared Pulse</span>
+      </div>
+    </div>
+    <div class="sticky-dock__right">
+      <button id="stickyStopPlayBtn" class="btn-lime btn-lime--compact" type="button">▶ Listen</button>
+    </div>
+  </div>
+
+  <!-- Mobile Mini-Bar + Bottom Navigation (visible <= 920px) -->
+  <div id="mobileMiniBar" class="mobile-mini-bar" hidden>
+    <div class="mobile-mini-bar__info" id="mobileMiniJumpBtn">
+      <span class="led-indicator" aria-hidden="true"></span>
+      <div class="mobile-mini-bar__text">
+        <strong id="miniTrackTitle">Subharmonic Velvet</strong>
+        <span id="miniTrackSub">CH 01 · Infrared Pulse</span>
+      </div>
+    </div>
+    <button id="miniStopPlayBtn" class="btn-lime btn-lime--compact" type="button">⏹</button>
+  </div>
+
+  <nav id="mobileNavBar" class="mobile-nav" aria-label="Mobile Navigation">
+    <button class="mobile-nav__item is-active" type="button" data-mobile-tab="stage">
+      <span>◎</span>
+      <span>Deck</span>
+    </button>
+    <button class="mobile-nav__item" type="button" data-mobile-tab="rooms">
+      <span>☰</span>
+      <span>Rooms</span>
+    </button>
+    <button class="mobile-nav__item" type="button" data-mobile-tab="queue">
+      <span>♫</span>
+      <span>Queue</span>
+    </button>
+    <button class="mobile-nav__item" type="button" data-mobile-tab="booth">
+      <span>⚡</span>
+      <span>Booth</span>
+    </button>
+  </nav>
+
+  <!-- Display Handle Modal (No Login / No Passwords Required) -->
+  <div id="authModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="authModalTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-card__head">
+        <div>
+          <p class="modal-eyebrow">LISTENER &amp; HOST IDENTITY</p>
+          <h3 id="authModalTitle" class="modal-title">Your Display Handle</h3>
+        </div>
+        <button id="closeAuthModalBtn" class="icon-btn" type="button" aria-label="Close modal">✕</button>
+      </div>
+
+      <form id="profileForm" class="modal-form">
+        <label class="tip-field">
+          <span class="meta-label">Display Handle (shown in chat, crowd &amp; tips)</span>
+          <input id="profileHandleInput" class="modal-input" type="text" maxlength="22" placeholder="@wave.nova" required />
+        </label>
+        <p id="profileMsg" class="modal-error" hidden></p>
+        <div class="profile-actions-row">
+          <button id="profileSaveBtn" class="btn-lime btn-lime--compact" type="submit">Save Handle</button>
+          <button id="randomHandleBtn" class="pill-control" type="button">Randomize</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="trackModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="trackModalTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-card__head">
+        <div>
+          <p class="modal-eyebrow">CURATED QUEUE</p>
+          <h3 id="trackModalTitle" class="modal-title">Add Song to Room</h3>
+        </div>
+        <button id="closeTrackModalBtn" class="icon-btn" type="button" aria-label="Close modal">✕</button>
+      </div>
+
+      <div class="auth-tabs auth-tabs--2">
+        <button id="trackTabFile" class="auth-tab is-active" type="button">Upload File</button>
+        <button id="trackTabUrl" class="auth-tab" type="button">Stream URL</button>
+      </div>
+
+      <form id="trackForm" class="modal-form">
+        <label id="trackFileField" class="tip-field">
+          <span class="meta-label">Audio File (.mp3 / .wav / .m4a / .ogg / .flac)</span>
+          <input id="newTrackFile" class="modal-input" type="file" accept=".mp3,.wav,.m4a,.ogg,.aac,.flac" />
+        </label>
+        <label id="trackUrlField" class="tip-field" hidden>
+          <span class="meta-label">Direct Audio URL (https://...mp3)</span>
+          <input id="newTrackUrl" class="modal-input" type="url" placeholder="https://example.com/track.mp3" />
+        </label>
+        <div id="trackMetaBadge" class="meta-detect-pill" hidden></div>
+        <label class="tip-field">
+          <span class="meta-label">Track Title (auto-detected)</span>
+          <input id="newTrackTitle" class="modal-input" type="text" placeholder="Auto-detected from audio tags or filename" />
+        </label>
+        <div class="modal-row-2">
+          <label class="tip-field">
+            <span class="meta-label">Artist (auto-detected)</span>
+            <input id="newTrackArtist" class="modal-input" type="text" placeholder="Auto-detected" />
+          </label>
+          <label class="tip-field">
+            <span class="meta-label">BPM</span>
+            <input id="newTrackBpm" class="modal-input" type="number" min="60" max="200" value="124" />
+          </label>
+        </div>
+        <p id="trackErrorMsg" class="modal-error" hidden></p>
+        <button id="uploadTrackSubmitBtn" class="btn-lime btn-lime--full" type="submit">Upload &amp; Queue Song</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="createRoomModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="createRoomTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-card__head">
+        <div>
+          <p class="modal-eyebrow">HOST NEW CHANNEL</p>
+          <h3 id="createRoomTitle" class="modal-title">Create Silent Disco Room</h3>
+        </div>
+        <button id="closeCreateRoomBtn" class="icon-btn" type="button" aria-label="Close modal">✕</button>
+      </div>
+
+      <form id="createRoomForm" class="modal-form">
+        <label class="tip-field">
+          <span class="meta-label">Room Name</span>
+          <input id="newRoomName" class="modal-input" type="text" maxlength="40" placeholder="Afterhours Chrome Club" required />
+        </label>
+        <div class="modal-row-2">
+          <label class="tip-field">
+            <span class="meta-label">Genre</span>
+            <input id="newRoomGenre" class="modal-input" type="text" maxlength="24" placeholder="Deep House" value="Deep House" />
+          </label>
+          <label class="tip-field">
+            <span class="meta-label">Room Atmosphere</span>
+            <select id="newRoomTheme" class="modal-input">
+              <option value="infrared">Techno Chrome</option>
+              <option value="emerald">Lo-Fi Tape Warmth</option>
+              <option value="amber">Nu-Disco Prism</option>
+              <option value="cobalt">Ambient Void</option>
+              <option value="violet">Violet Sub-Bass</option>
+            </select>
+          </label>
+        </div>
+        <label class="tip-field">
+          <span class="meta-label">Host / DJ Name</span>
+          <input id="newRoomDjName" class="modal-input" type="text" maxlength="32" placeholder="DJ Nova" />
+        </label>
+        <label class="tip-field">
+          <span class="meta-label">Set Concept</span>
+          <input id="newRoomBio" class="modal-input" type="text" maxlength="90" placeholder="Late-night liquid chrome & warm sub-bass" />
+        </label>
+        <label class="qr-checkbox-row">
+          <input id="openQrAfterCreate" type="checkbox" checked />
+          <span>Show QR Share Card after launching room</span>
+        </label>
+        <p id="createRoomError" class="modal-error" hidden></p>
+        <button id="createRoomSubmitBtn" class="btn-lime btn-lime--full" type="submit">Launch Synchronized Room</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Room QR Code Share Modal (WhatsApp / Native Share / Copy Image / Download PNG) -->
+  <div id="qrShareModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qrModalRoomTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-card__head">
+        <div>
+          <p class="modal-eyebrow">SCAN TO LISTEN LIVE</p>
+          <h3 id="qrModalRoomTitle" class="modal-title">Share Room QR</h3>
+        </div>
+        <button id="closeQrModalBtn" class="icon-btn" type="button" aria-label="Close modal">✕</button>
+      </div>
+
+      <p id="qrModalMeta" class="qr-modal-meta">CH 01 · Hosted by DJ</p>
+
+      <div class="qr-preview-box">
+        <canvas id="qrShareCanvas" width="640" height="780" hidden></canvas>
+        <img id="qrPreviewImg" class="qr-preview-img" alt="Room Invite QR Code" />
+      </div>
+
+      <div class="qr-url-row">
+        <input id="qrShareUrlInput" class="modal-input" type="text" readonly aria-label="Room invite link" />
+        <button id="qrCopyLinkBtn" class="pill-control" type="button">COPY LINK</button>
+      </div>
+
+      <div class="qr-share-actions">
+        <button id="qrNativeShareBtn" class="btn-lime btn-lime--full" type="button">
+          Share QR to Apps (WhatsApp, etc.) →
+        </button>
+        <div class="qr-share-secondary">
+          <a id="qrWhatsappBtn" class="pill-control qr-btn-whatsapp" href="https://wa.me/" target="_blank" rel="noopener noreferrer">
+            WhatsApp
+          </a>
+          <button id="qrCopyImageBtn" class="pill-control" type="button">Copy QR Image</button>
+          <button id="qrDownloadBtn" class="pill-control" type="button">Download PNG</button>
+        </div>
+      </div>
+
+      <p id="qrShareStatus" class="qr-share-status" hidden></p>
+    </div>
+  </div>
+
+  <!-- Libraries (lazy-safe CDN + full graceful local fallback if offline) -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
+  <script src="./scene3d.js" defer></script>
+  <script src="./app.js" defer></script>
+</body>
+</html>
